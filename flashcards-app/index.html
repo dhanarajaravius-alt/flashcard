@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Flashcards - Study App</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <a href="#main-content" class="skip-to-content">Skip to main content</a>
+
+    <div class="container">
+        <header>
+            <h1>📚 Flashcards</h1>
+            <nav class="nav-buttons">
+                <button class="btn-primary" id="newDeckBtn" aria-label="Create a new deck">New Deck</button>
+                <button class="btn-secondary" id="exportBtn" aria-label="Export decks as JSON">Export</button>
+                <button class="btn-secondary" id="importBtn" aria-label="Import decks from JSON">Import</button>
+            </nav>
+        </header>
+
+        <div id="main-content" class="main-content">
+            <!-- Decks List -->
+            <aside class="panel">
+                <h2 class="panel-title">Decks</h2>
+                <div id="decksList" class="deck-list" role="region" aria-live="polite" aria-label="List of flashcard decks">
+                    <div class="empty-state">
+                        <div class="empty-state-icon">📦</div>
+                        <p>No decks yet. Create one to get started!</p>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- Main Content Area -->
+            <main class="panel">
+                <!-- Deck View Screen -->
+                <div id="deckScreen" class="screen active">
+                    <h2 class="panel-title">Welcome to Flashcards</h2>
+                    <div class="empty-state">
+                        <div class="empty-state-icon">👋</div>
+                        <p>Select a deck or create a new one to get started!</p>
+                    </div>
+                </div>
+
+                <!-- Deck Detail Screen -->
+                <div id="deckDetailScreen" class="screen" role="region" aria-live="polite">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
+                        <h2 class="panel-title" id="deckTitle" style="margin-bottom: 0; border: none; padding: 0;"></h2>
+                        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                            <button class="btn-success" id="studyDeckBtn" aria-label="Start studying this deck">Study</button>
+                            <button class="btn-secondary" id="editDeckBtn" aria-label="Edit this deck">Edit</button>
+                            <button class="btn-danger" id="deleteDeckBtn" aria-label="Delete this deck">Delete</button>
+                        </div>
+                    </div>
+
+                    <div class="tabs">
+                        <button class="tab-btn active" data-tab="cards" aria-selected="true" aria-controls="cardsTab">Cards</button>
+                        <button class="tab-btn" data-tab="addCard" aria-selected="false" aria-controls="addCardTab">Add Card</button>
+                    </div>
+
+                    <!-- Cards Tab -->
+                    <div id="cardsTab" class="tab-content active">
+                        <div class="search-box">
+                            <input type="text" id="cardSearch" placeholder="Search cards by keyword..." aria-label="Search cards in this deck">
+                            <button class="btn-secondary" id="clearSearchBtn" aria-label="Clear search">Clear</button>
+                        </div>
+                        <div id="searchResultInfo" class="card-count-info" style="display: none;"></div>
+                        <div id="cardsList" class="card-list" role="region" aria-label="List of cards in this deck"></div>
+                    </div>
+
+                    <!-- Add Card Tab -->
+                    <div id="addCardTab" class="tab-content">
+                        <div class="form-group">
+                            <label for="cardFront">Front</label>
+                            <textarea id="cardFront" placeholder="What's the question or prompt?" aria-label="Front of the card"></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label for="cardBack">Back</label>
+                            <textarea id="cardBack" placeholder="What's the answer?" aria-label="Back of the card"></textarea>
+                        </div>
+                        <div class="form-actions">
+                            <button class="btn-primary" id="addCardBtn">Add Card</button>
+                            <button class="btn-secondary" id="clearCardFormBtn">Clear</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Study Screen -->
+                <div id="studyScreen" class="screen">
+                    <button class="btn-secondary" id="exitStudyBtn" style="margin-bottom: 1.5rem;">← Back to Deck</button>
+                    
+                    <div class="study-progress">
+                        <div class="study-progress-text">
+                            Card <span id="currentCardIndex">1</span> of <span id="totalCards">0</span>
+                            <span id="shuffleIndicator" class="shuffle-indicator" style="display: none;">Shuffled</span>
+                        </div>
+                        <div class="study-progress-bar">
+                            <div class="study-progress-fill" id="progressFill"></div>
+                        </div>
+                    </div>
+
+                    <div id="studyContent"></div>
+
+                    <div class="study-controls">
+                        <button class="btn-secondary" id="shuffleBtn" aria-label="Shuffle cards">🔀 Shuffle</button>
+                        <button class="btn-secondary" id="prevCardBtn" disabled>← Previous</button>
+                        <button class="btn-primary" id="flipCardBtn">Flip Card</button>
+                        <button class="btn-secondary" id="nextCardBtn">Next →</button>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- Modals -->
+    <!-- New/Edit Deck Modal -->
+    <div id="deckModal" class="modal" role="dialog" aria-labelledby="deckModalTitle">
+        <div class="modal-content">
+            <h2 class="modal-title" id="deckModalTitle">New Deck</h2>
+            <div class="form-group">
+                <label for="deckName">Deck Name</label>
+                <input type="text" id="deckName" placeholder="Enter deck name" aria-label="Name of the deck">
+            </div>
+            <div class="form-group">
+                <label for="deckDescription">Description (Optional)</label>
+                <textarea id="deckDescription" placeholder="Enter deck description" aria-label="Description of the deck"></textarea>
+            </div>
+            <div class="modal-actions">
+                <button class="btn-secondary" id="cancelDeckBtn">Cancel</button>
+                <button class="btn-primary" id="saveDeckBtn">Save Deck</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Card Modal -->
+    <div id="cardModal" class="modal" role="dialog" aria-labelledby="cardModalTitle">
+        <div class="modal-content">
+            <h2 class="modal-title" id="cardModalTitle">Edit Card</h2>
+            <div class="form-group">
+                <label for="editCardFront">Front</label>
+                <textarea id="editCardFront" aria-label="Front of the card"></textarea>
+            </div>
+            <div class="form-group">
+                <label for="editCardBack">Back</label>
+                <textarea id="editCardBack" aria-label="Back of the card"></textarea>
+            </div>
+            <div class="modal-actions">
+                <button class="btn-secondary" id="cancelCardBtn">Cancel</button>
+                <button class="btn-primary" id="saveCardBtn">Save Card</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Import Modal -->
+    <div id="importModal" class="modal" role="dialog" aria-labelledby="importModalTitle">
+        <div class="modal-content">
+            <h2 class="modal-title" id="importModalTitle">Import Decks</h2>
+            <div class="form-group">
+                <label for="importTextarea">Paste JSON here:</label>
+                <textarea id="importTextarea" style="min-height: 200px;" aria-label="Paste JSON data to import"></textarea>
+            </div>
+            <div class="modal-actions">
+                <button class="btn-secondary" id="cancelImportBtn">Cancel</button>
+                <button class="btn-primary" id="confirmImportBtn">Import</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="app-footer">
+        <div class="footer-content">
+            <p><strong>Keyboard Shortcuts:</strong> Arrow keys to navigate • Space to flip • Ctrl+F to search</p>
+            <p><strong>Tips:</strong> Use Shuffle for random review • Export backups of your decks • Click cards to edit</p>
+        </div>
+    </footer>
+
+    <script src="app.js"></script>
+</body>
+</html>
