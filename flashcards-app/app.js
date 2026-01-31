@@ -13,29 +13,144 @@ let state = {
 };
 
 // ============= STORAGE =============
-function saveState() {
-    const dataToSave = {
-        decks: state.decks,
-        lastDeckId: state.currentDeckId,
-    };
-    localStorage.setItem('flashcards-state', JSON.stringify(dataToSave));
-}
+// Storage version for migration support
+const STORAGE_VERSION = 1;
+const STORAGE_KEY = 'flashcards-state';
 
-function loadState() {
-    const saved = localStorage.getItem('flashcards-state');
-    if (saved) {
-        try {
-            const data = JSON.parse(saved);
-            state.decks = data.decks || [];
-            state.currentDeckId = data.lastDeckId || null;
-        } catch (e) {
-            console.error('Error loading state:', e);
-            state.decks = [];
+/**
+ * Save state to LocalStorage with versioning
+ * Includes: decks array, last active deck, metadata
+ */
+function saveState() {
+    try {
+        const dataToSave = {
+            version: STORAGE_VERSION,
+            timestamp: new Date().toISOString(),
+            decks: state.decks,
+            lastDeckId: state.currentDeckId,
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(dataToSave));
+    } catch (e) {
+        // Handle storage quota exceeded or other errors
+        if (e.name === 'QuotaExceededError') {
+            console.warn('LocalStorage quota exceeded');
+            showToast('Storage limit reached. Some data may not be saved.', 'error');
+        } else {
+            console.error('Error saving state:', e);
         }
     }
 }
 
-// ============= UTILITY FUNCTIONS =============
+/**
+ * Load state from LocalStorage with version checking and safe parsing
+ * Falls back to empty state on corruption
+ * Restores last active deck if available
+ */
+function loadState() {
+    try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (!saved) {
+            console.log('No saved state found, starting fresh');
+            return;
+        }
+
+        const data = JSON.parse(saved);
+        
+        // Validate version
+        if (data.version && data.version !== STORAGE_VERSION) {
+            console.warn(`Storage version mismatch: ${data.version} vs ${STORAGE_VERSION}`);
+            // Could implement migration logic here
+        }
+
+        // Safely assign decks with validation
+        if (Array.isArray(data.decks)) {
+            state.decks = data.decks;
+        } else {
+            console.warn('Invalid decks array in storage');
+            state.decks = [];
+        }
+
+        // Restore last active deck if it still exists
+        if (data.lastDeckId && state.decks.some(d => d.id === data.lastDeckId)) {
+            state.currentDeckId = data.lastDeckId;
+        } else {
+            state.currentDeckId = null;
+        }
+
+        console.log(`Loaded ${state.decks.length} decks from storage`);
+    } catch (e) {
+        // Handle parse errors or corrupted data
+        console.error('Error loading state:', e);
+        console.warn('Storage appears corrupted. Starting with empty state.');
+        state.decks = [];
+        state.currentDeckId = null;
+        // Could show a message to user about recovery
+    }
+}
+
+/**
+ * Clear all stored data
+ */
+function clearStorage() {
+    try {
+        localStorage.removeItem(STORAGE_KEY);
+        state.decks = [];
+        state.currentDeckId = null;
+        console.log('Storage cleared');
+    } catch (e) {
+        console.error('Error clearing storage:', e);
+    }
+}
+
+// ============= SEARCH & FILTERING =============
+let searchDebounceTimer = null;
+
+/**
+ * Debounced search - waits 300ms after user stops typing
+ * Filters cards without mutating underlying data
+ * Updates filteredCardIds and re-renders
+ */
+function debounceSearch(query, delayMs = 300) {
+    // Clear existing timer
+    if (searchDebounceTimer) {
+        clearTimeout(searchDebounceTimer);
+    }
+
+    // Set new timer
+    searchDebounceTimer = setTimeout(() => {
+        performSearch(query);
+    }, delayMs);
+}
+
+/**
+ * Perform search on cards (doesn't mutate state.decks)
+ * Updates only view-related state: searchQuery, filteredCardIds
+ * Trigger re-render after filtering
+ */
+function performSearch(query) {
+    const deck = getCurrentDeck();
+    if (!deck) return;
+
+    // Update search query in state (view state, not data)
+    state.searchQuery = query.trim();
+
+    // Filter cards without mutation
+    if (state.searchQuery) {
+        const lowerQuery = state.searchQuery.toLowerCase();
+        state.filteredCardIds = deck.cards
+            .filter(card =>
+                card.front.toLowerCase().includes(lowerQuery) ||
+                card.back.toLowerCase().includes(lowerQuery)
+            )
+            .map(card => card.id);
+    } else {
+        // No search query - show all cards
+        state.filteredCardIds = deck.cards.map(c => c.id);
+    }
+
+    // Re-render with filtered results
+    renderCardsList();
+}
 function generateId() {
     return Date.now().toString(36) + Math.random().toString(36).substr(2);
 }
@@ -138,10 +253,19 @@ function selectDeck(deckId) {
     state.currentCardIndex = 0;
     state.isCardFlipped = false;
     state.searchQuery = '';
-    state.filteredCardIds = [];
     document.getElementById('cardSearch').value = '';
+    
+    // Initialize filteredCardIds to show all cards (no search active)
+    const deck = getCurrentDeck();
+    if (deck) {
+        state.filteredCardIds = deck.cards.map(c => c.id);
+    } else {
+        state.filteredCardIds = [];
+    }
+    
     renderDeckDetail();
     renderDecksList();
+    saveState();  // Save the new active deck selection
 }
 
 function renderDeckDetail() {
@@ -204,37 +328,36 @@ function renderCardsList() {
         return;
     }
 
-    let cardsToDisplay = deck.cards;
-    state.filteredCardIds = deck.cards.map(c => c.id);
+    // Use pre-filtered cards from state.filteredCardIds (set by search)
+    // If no search active, filteredCardIds contains all card IDs
+    let cardsToDisplay = deck.cards.filter(card =>
+        state.filteredCardIds.includes(card.id)
+    );
 
-    if (state.searchQuery.trim()) {
-        const query = state.searchQuery.toLowerCase();
-        cardsToDisplay = deck.cards.filter(card =>
-            card.front.toLowerCase().includes(query) ||
-            card.back.toLowerCase().includes(query)
-        );
-        state.filteredCardIds = cardsToDisplay.map(c => c.id);
-        
-        if (cardsToDisplay.length === 0) {
-            cardsList.innerHTML = `
-                <div class="empty-state">
-                    <div class="empty-state-icon">🔍</div>
-                    <p>No cards match your search.</p>
-                </div>
-            `;
-            searchResultInfo.style.display = 'block';
-            searchResultInfo.textContent = `Search: "${state.searchQuery}" (0 results)`;
-            return;
-        }
-
+    // Handle empty search results
+    if (state.searchQuery.trim() && cardsToDisplay.length === 0) {
+        cardsList.innerHTML = `
+            <div class="empty-state">
+                <div class="empty-state-icon">🔍</div>
+                <p>No cards match your search.</p>
+            </div>
+        `;
         searchResultInfo.style.display = 'block';
-        searchResultInfo.textContent = `Search: "${state.searchQuery}" (${cardsToDisplay.length} of ${deck.cards.length})`;
+        searchResultInfo.textContent = `Search: "${escapeHtml(state.searchQuery)}" (0 results)`;
+        return;
+    }
+
+    // Show search result count if search is active
+    if (state.searchQuery.trim()) {
+        searchResultInfo.style.display = 'block';
+        searchResultInfo.textContent = `Search: "${escapeHtml(state.searchQuery)}" (${cardsToDisplay.length} of ${deck.cards.length})`;
     } else {
         searchResultInfo.style.display = 'none';
     }
 
+    // Render cards
     cardsList.innerHTML = cardsToDisplay.map((card, index) => `
-        <div class="card-item">
+        <div class="card-item" data-card-id="${card.id}">
             <div class="card-content">
                 <div class="card-side">
                     <div class="card-label">Front</div>
@@ -703,19 +826,19 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    // Search functionality
+    // Search functionality with debouncing
     const cardSearch = document.getElementById('cardSearch');
     const clearSearchBtn = document.getElementById('clearSearchBtn');
 
     cardSearch.addEventListener('input', (e) => {
-        state.searchQuery = e.target.value;
-        renderCardsList();
+        // Use debounced search - waits 300ms after user stops typing
+        debounceSearch(e.target.value, 300);
     });
 
     clearSearchBtn.addEventListener('click', () => {
-        state.searchQuery = '';
+        // Clear search and reset to show all cards
         cardSearch.value = '';
-        renderCardsList();
+        performSearch('');  // Performs search with empty string
         cardSearch.focus();
     });
 
