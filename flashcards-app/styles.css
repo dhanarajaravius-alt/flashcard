@@ -730,6 +730,125 @@ textarea {
     outline-offset: 2px;
 }
 
+/* ============= FORM ACCESSIBILITY ============= */
+.required-marker {
+    color: var(--danger);
+    margin-left: 2px;
+}
+
+.optional-marker {
+    color: var(--text-secondary);
+    font-weight: normal;
+}
+
+.form-hint {
+    display: block;
+    font-size: var(--font-size-sm);
+    color: var(--text-secondary);
+    margin-top: 4px;
+}
+
+.form-errors {
+    background-color: #fee;
+    border: 2px solid var(--danger);
+    border-radius: var(--radius-md);
+    padding: var(--spacing-md);
+    margin-top: var(--spacing-md);
+    color: var(--danger);
+    font-weight: 500;
+}
+
+.form-errors ul {
+    margin: 0;
+    padding-left: var(--spacing-lg);
+}
+
+.form-errors li {
+    margin: 4px 0;
+}
+
+/* Screen Reader Only Content */
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border-width: 0;
+}
+
+/* Improved Empty States */
+.empty-state {
+    background: var(--bg-secondary);
+    border: 2px dashed var(--border-color);
+    border-radius: var(--radius-lg);
+    padding: var(--spacing-2xl) var(--spacing-xl);
+    text-align: center;
+}
+
+.empty-state h3 {
+    font-size: var(--font-size-lg);
+    color: var(--text-primary);
+    margin: var(--spacing-md) 0;
+}
+
+.empty-state h4 {
+    font-size: var(--font-size-base);
+    color: var(--text-primary);
+    margin: var(--spacing-md) 0;
+}
+
+.empty-state-icon {
+    font-size: 3rem;
+    margin-bottom: var(--spacing-md);
+    display: block;
+}
+
+.empty-state p {
+    color: var(--text-secondary);
+    margin: 0.5rem 0;
+    font-size: var(--font-size-sm);
+}
+
+.empty-state-hint {
+    color: var(--text-muted);
+    font-size: var(--font-size-sm);
+    margin-top: var(--spacing-md);
+}
+
+/* Search Label */
+.search-label {
+    display: block;
+    font-size: var(--font-size-sm);
+    font-weight: 600;
+    margin-bottom: 4px;
+    color: var(--text-primary);
+}
+
+/* Enhanced Input Focus States */
+input[type="text"]:invalid,
+textarea:invalid {
+    border-color: var(--danger);
+    background-color: #fef5f5;
+}
+
+input[type="text"]:valid,
+textarea:valid {
+    border-color: var(--success);
+}
+
+/* Toast Notifications Accessibility */
+#toastContainer {
+    position: fixed;
+    top: var(--spacing-lg);
+    right: var(--spacing-lg);
+    z-index: 1000;
+    max-width: 400px;
+}
+
 /* ============= RESPONSIVE MOBILE ============= */
 @media (max-width: 600px) {
     header {

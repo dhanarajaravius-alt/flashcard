@@ -9,18 +9,26 @@
 <body>
     <a href="#main-content" class="skip-to-content">Skip to main content</a>
 
+    <!-- Accessible toast/notification container for screen readers -->
+    <div id="toastContainer" role="region" aria-live="polite" aria-atomic="true" aria-label="Notifications"></div>
+
+    <!-- Accessibility alerts for status updates -->
+    <div id="a11yAlerts" role="region" aria-live="assertive" aria-atomic="true" class="sr-only"></div>
+
     <div class="container">
         <header>
             <h1>📚 Flashcards</h1>
-            <nav class="nav-buttons">
+            <nav class="nav-buttons" aria-label="Main navigation">
                 <button class="btn-primary" id="newDeckBtn" aria-label="Create a new deck">New Deck</button>
                 <button class="btn-secondary" id="exportBtn" aria-label="Export decks as JSON">Export</button>
                 <button class="btn-secondary" id="importBtn" aria-label="Import decks from JSON">Import</button>
             </nav>
         </header>
-
-        <div id="main-content" class="main-content">
-            <!-- Decks List -->
+ role="status">
+                        <div class="empty-state-icon" aria-hidden="true">📦</div>
+                        <h3>No decks yet</h3>
+                        <p>Create one to get started!</p>
+                        <p class="empty-state-hint">Use the <strong>New Deck</strong> button above.
             <aside class="panel">
                 <h2 class="panel-title">Decks</h2>
                 <div id="decksList" class="deck-list" role="region" aria-live="polite" aria-label="List of flashcard decks">
@@ -34,9 +42,11 @@
             <!-- Main Content Area -->
             <main class="panel">
                 <!-- Deck View Screen -->
-                <div id="deckScreen" class="screen active">
-                    <h2 class="panel-title">Welcome to Flashcards</h2>
-                    <div class="empty-state">
+                <div id="deckScreen" class=" role="status">
+                        <div class="empty-state-icon" aria-hidden="true">👋</div>
+                        <h3>Welcome</h3>
+                        <p>Select a deck from the sidebar or create a new one to get started!</p>
+                        <p class="empty-state-hint">Decks help you organize your study material by topic.
                         <div class="empty-state-icon">👋</div>
                         <p>Select a deck or create a new one to get started!</p>
                     </div>
@@ -57,10 +67,16 @@
                         <button class="tab-btn active" data-tab="cards" aria-selected="true" aria-controls="cardsTab">Cards</button>
                         <button class="tab-btn" data-tab="addCard" aria-selected="false" aria-controls="addCardTab">Add Card</button>
                     </div>
-
-                    <!-- Cards Tab -->
-                    <div id="cardsTab" class="tab-content active">
-                        <div class="search-box">
+label for="cardSearch" class="search-label">Search cards:</label>
+                            <input type="text" id="cardSearch" placeholder="Search cards by keyword..." aria-label="Search cards in this deck by front or back content">
+                            <button class="btn-secondary" id="clearSearchBtn" aria-label="Clear search and show all cards">Clear</button>
+                        </div>
+                        <div id="searchResultInfo" class="card-count-info" role="status" aria-live="polite" style="display: none;"></div>
+                        <div id="noSearchResults" class="empty-state" role="status" style="display: none;">
+                            <div class="empty-state-icon" aria-hidden="true">🔍</div>
+                            <h4>No cards found</h4>
+                            <p id="searchResultsMessage"></p>
+                        
                             <input type="text" id="cardSearch" placeholder="Search cards by keyword..." aria-label="Search cards in this deck">
                             <button class="btn-secondary" id="clearSearchBtn" aria-label="Clear search">Clear</button>
                         </div>
@@ -108,13 +124,16 @@
                         <button class="btn-secondary" id="nextCardBtn">Next →</button>
                     </div>
                 </div>
-            </main>
-        </div>
-    </div>
-
-    <!-- Modals -->
-    <!-- New/Edit Deck Modal -->
-    <div id="deckModal" class="modal" role="dialog" aria-labelledby="deckModalTitle">
+            </main> <span class="required-marker" aria-label="required">*</span></label>
+                <input type="text" id="deckName" placeholder="Enter deck name" aria-label="Name of the deck (required)" aria-describedby="deckNameHint" required>
+                <span id="deckNameHint" class="form-hint">Choose a descriptive name for your deck</span>
+            </div>
+            <div class="form-group">
+                <label for="deckDescription">Description <span class="optional-marker" aria-label="optional">(Optional)</span></label>
+                <textarea id="deckDescription" placeholder="Enter deck description" aria-label="Description of the deck (optional)" aria-describedby="deckDescHint"></textarea>
+                <span id="deckDescHint" class="form-hint">Add notes about the topic or study goals</span>
+            </div>
+            <div id="deckFormErrors" class="form-errors" role="alert" style="display: none;">"deckModal" class="modal" role="dialog" aria-labelledby="deckModalTitle">
         <div class="modal-content">
             <h2 class="modal-title" id="deckModalTitle">New Deck</h2>
             <div class="form-group">
@@ -124,13 +143,16 @@
             <div class="form-group">
                 <label for="deckDescription">Description (Optional)</label>
                 <textarea id="deckDescription" placeholder="Enter deck description" aria-label="Description of the deck"></textarea>
+            </div> <span class="required-marker" aria-label="required">*</span></label>
+                <textarea id="editCardFront" placeholder="Question or prompt" aria-label="Front of the card (required)" aria-describedby="editCardFrontHint" required></textarea>
+                <span id="editCardFrontHint" class="form-hint">Enter the question, prompt, or statement</span>
             </div>
-            <div class="modal-actions">
-                <button class="btn-secondary" id="cancelDeckBtn">Cancel</button>
-                <button class="btn-primary" id="saveDeckBtn">Save Deck</button>
+            <div class="form-group">
+                <label for="editCardBack">Back <span class="required-marker" aria-label="required">*</span></label>
+                <textarea id="editCardBack" placeholder="Answer or response" aria-label="Back of the card (required)" aria-describedby="editCardBackHint" required></textarea>
+                <span id="editCardBackHint" class="form-hint">Enter the answer or response</span>
             </div>
-        </div>
-    </div>
+            <div id="cardFormErrors" class="form-errors" role="alert" style="display: none;">
 
     <!-- Edit Card Modal -->
     <div id="cardModal" class="modal" role="dialog" aria-labelledby="cardModalTitle">
@@ -140,9 +162,11 @@
                 <label for="editCardFront">Front</label>
                 <textarea id="editCardFront" aria-label="Front of the card"></textarea>
             </div>
-            <div class="form-group">
-                <label for="editCardBack">Back</label>
-                <textarea id="editCardBack" aria-label="Back of the card"></textarea>
+            <div class="form-group">data <span class="required-marker" aria-label="required">*</span></label>
+                <textarea id="importTextarea" style="min-height: 200px;" placeholder="Paste exported JSON from another Flashcards session" aria-label="Paste JSON data to import (required)" aria-describedby="importHint" required></textarea>
+                <span id="importHint" class="form-hint">Use the Export button to generate compatible JSON</span>
+            </div>
+            <div id="importFormErrors" class="form-errors" role="alert" style="display: none;">    <textarea id="editCardBack" aria-label="Back of the card"></textarea>
             </div>
             <div class="modal-actions">
                 <button class="btn-secondary" id="cancelCardBtn">Cancel</button>

@@ -151,22 +151,115 @@ function performSearch(query) {
     // Re-render with filtered results
     renderCardsList();
 }
+
 function generateId() {
     return Date.now().toString(36) + Math.random().toString(36).substr(2);
 }
 
+/**
+ * Show accessible toast notification
+ * Automatically sent to both visible toast container and screen reader alerts
+ */
 function showToast(message, type = 'success') {
+    // Visible toast notification
     const toast = document.createElement('div');
     toast.className = `toast ${type === 'error' ? 'error' : ''}`;
     toast.textContent = message;
     toast.setAttribute('role', 'alert');
-    document.body.appendChild(toast);
+    const toastContainer = document.getElementById('toastContainer');
+    toastContainer.appendChild(toast);
+
+    // Screen reader announcement
+    const a11yAlerts = document.getElementById('a11yAlerts');
+    const alertDiv = document.createElement('div');
+    alertDiv.textContent = message;
+    alertDiv.className = type === 'error' ? 'error' : 'success';
+    a11yAlerts.innerHTML = '';
+    a11yAlerts.appendChild(alertDiv);
 
     setTimeout(() => {
         toast.classList.add('hide');
         setTimeout(() => toast.remove(), 300);
     }, 3000);
 }
+
+/**
+ * Show form-specific error messages
+ * Displays errors in a dedicated error container with aria-live region
+ */
+function showFormError(elementId, errors) {
+    const errorContainer = document.getElementById(elementId);
+    if (!errorContainer) return;
+
+    if (!errors || errors.length === 0) {
+        errorContainer.style.display = 'none';
+        errorContainer.innerHTML = '';
+        return;
+    }
+
+    errorContainer.style.display = 'block';
+    let errorHtml = '<ul>';
+    errors.forEach(error => {
+        errorHtml += `<li>${escapeHtml(error)}</li>`;
+    });
+    errorHtml += '</ul>';
+    errorContainer.innerHTML = errorHtml;
+    
+    // Announce to screen readers
+    const a11yAlerts = document.getElementById('a11yAlerts');
+    a11yAlerts.textContent = errors.join('. ') + '.';
+}
+
+/**
+ * Escape HTML to prevent XSS
+ */
+function escapeHtml(text) {
+    const map = {
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#039;'
+    };
+    return text.replace(/[&<>"']/g, m => map[m]);
+}
+
+/**
+ * Validate deck name
+ * Returns array of error messages (empty if valid)
+ */
+function validateDeckName(name) {
+    const errors = [];
+    if (!name || name.length === 0) {
+        errors.push('Deck name is required');
+    }
+    if (name.length > 100) {
+        errors.push('Deck name must be 100 characters or less');
+    }
+    return errors;
+}
+
+/**
+ * Validate card content
+ * Returns array of error messages (empty if valid)
+ */
+function validateCard(front, back) {
+    const errors = [];
+    if (!front || front.length === 0) {
+        errors.push('Card front (question) is required');
+    }
+    if (!back || back.length === 0) {
+        errors.push('Card back (answer) is required');
+    }
+    if (front && front.length > 5000) {
+        errors.push('Card front must be 5000 characters or less');
+    }
+    if (back && back.length > 5000) {
+        errors.push('Card back must be 5000 characters or less');
+    }
+    return errors;
+}
+
 
 function switchScreen(screenId) {
     document.querySelectorAll('.screen').forEach(screen => {
@@ -316,15 +409,20 @@ function renderCardsList() {
     const deck = getCurrentDeck();
     const cardsList = document.getElementById('cardsList');
     const searchResultInfo = document.getElementById('searchResultInfo');
+    const noSearchResults = document.getElementById('noSearchResults');
+    const searchResultsMessage = document.getElementById('searchResultsMessage');
 
     if (!deck || deck.cards.length === 0) {
+        cardsList.innerHTML = '';
+        noSearchResults.style.display = 'none';
+        searchResultInfo.style.display = 'none';
         cardsList.innerHTML = `
-            <div class="empty-state">
-                <div class="empty-state-icon">🗂️</div>
-                <p>No cards in this deck yet. Add one to get started!</p>
+            <div class="empty-state" role="status">
+                <div class="empty-state-icon" aria-hidden="true">🗂️</div>
+                <h4>No cards yet</h4>
+                <p>Switch to the "Add Card" tab to create your first card!</p>
             </div>
         `;
-        searchResultInfo.style.display = 'none';
         return;
     }
 
@@ -336,16 +434,14 @@ function renderCardsList() {
 
     // Handle empty search results
     if (state.searchQuery.trim() && cardsToDisplay.length === 0) {
-        cardsList.innerHTML = `
-            <div class="empty-state">
-                <div class="empty-state-icon">🔍</div>
-                <p>No cards match your search.</p>
-            </div>
-        `;
-        searchResultInfo.style.display = 'block';
-        searchResultInfo.textContent = `Search: "${escapeHtml(state.searchQuery)}" (0 results)`;
+        cardsList.innerHTML = '';
+        noSearchResults.style.display = 'block';
+        searchResultInfo.style.display = 'none';
+        searchResultsMessage.textContent = `No cards match "${escapeHtml(state.searchQuery)}". Try different keywords.`;
         return;
     }
+
+    noSearchResults.style.display = 'none';
 
     // Show search result count if search is active
     if (state.searchQuery.trim()) {
@@ -580,6 +676,7 @@ function openNewDeckModal() {
     document.getElementById('deckModalTitle').textContent = 'New Deck';
     document.getElementById('deckName').value = '';
     document.getElementById('deckDescription').value = '';
+    showFormError('deckFormErrors', []);
     openModal('deckModal');
 }
 
@@ -591,6 +688,7 @@ function openEditDeckModal(deckId) {
     document.getElementById('deckModalTitle').textContent = 'Edit Deck';
     document.getElementById('deckName').value = deck.name;
     document.getElementById('deckDescription').value = deck.description || '';
+    showFormError('deckFormErrors', []);
     openModal('deckModal');
 }
 
@@ -598,8 +696,11 @@ function saveDeck() {
     const name = document.getElementById('deckName').value.trim();
     const description = document.getElementById('deckDescription').value.trim();
 
-    if (!name) {
-        showToast('Please enter a deck name', 'error');
+    // Validate
+    const errors = validateDeckName(name);
+    showFormError('deckFormErrors', errors);
+    if (errors.length > 0) {
+        document.getElementById('deckName').focus();
         return;
     }
 
@@ -624,6 +725,7 @@ function openEditCardModal(cardId) {
     document.getElementById('cardModalTitle').textContent = 'Edit Card';
     document.getElementById('editCardFront').value = card.front;
     document.getElementById('editCardBack').value = card.back;
+    showFormError('cardFormErrors', []);
     openModal('cardModal');
 }
 
@@ -631,8 +733,11 @@ function saveCard() {
     const front = document.getElementById('editCardFront').value.trim();
     const back = document.getElementById('editCardBack').value.trim();
 
-    if (!front || !back) {
-        showToast('Please fill in both sides of the card', 'error');
+    // Validate
+    const errors = validateCard(front, back);
+    showFormError('cardFormErrors', errors);
+    if (errors.length > 0) {
+        document.getElementById('editCardFront').focus();
         return;
     }
 
@@ -659,20 +764,38 @@ function exportDecks() {
 }
 
 function importDecks(jsonStr) {
+    const errors = [];
+
+    if (!jsonStr || jsonStr.trim().length === 0) {
+        errors.push('Please paste JSON data to import');
+        showFormError('importFormErrors', errors);
+        return;
+    }
+
     try {
         const imported = JSON.parse(jsonStr);
         
         if (!Array.isArray(imported)) {
+            errors.push('JSON must be an array of decks');
             throw new Error('Invalid format');
+        }
+
+        if (imported.length === 0) {
+            errors.push('The imported data contains no decks');
+            throw new Error('Empty data');
         }
 
         state.decks = imported;
         saveState();
         renderDecksList();
-        showToast('Decks imported successfully');
+        showFormError('importFormErrors', []);
+        showToast(`Imported ${imported.length} deck(s) successfully`);
         closeModal('importModal');
     } catch (e) {
-        showToast('Invalid JSON format', 'error');
+        if (errors.length === 0) {
+            errors.push('Invalid JSON format. Make sure the data is valid JSON.');
+        }
+        showFormError('importFormErrors', errors);
     }
 }
 
@@ -714,8 +837,11 @@ document.addEventListener('DOMContentLoaded', () => {
         const front = document.getElementById('cardFront').value.trim();
         const back = document.getElementById('cardBack').value.trim();
 
-        if (!front || !back) {
-            showToast('Please fill in both sides of the card', 'error');
+        // Validate inline card form
+        const errors = validateCard(front, back);
+        if (errors.length > 0) {
+            showToast(errors[0], 'error');
+            document.getElementById('cardFront').focus();
             return;
         }
 
@@ -731,6 +857,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('clearCardFormBtn').addEventListener('click', () => {
         document.getElementById('cardFront').value = '';
         document.getElementById('cardBack').value = '';
+        document.getElementById('cardFront').focus();
     });
 
     // Card modal
